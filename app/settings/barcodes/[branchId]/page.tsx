@@ -21,6 +21,7 @@ import {
   getBranchTotalSlots,
   setBranchTotalSlots,
   getCityIndex,
+  getLegacyRLPrices,
   isBranchUsingFormula,
   type FrameTypeCode as FormulaFrameType,
   type GenderCode as FormulaGenderCode,
@@ -1285,6 +1286,12 @@ export default function BranchBarcodesPage() {
         res[sec.id] = { slots: fixedSlots, pct };
         return;
       }
+      // Legacy-филиалы: безоправные — штучно по явным ценам (LEGACY_BRANCH_RL_PRICES)
+      if (sec.typeCode === 'RL') {
+        const rlSlots = getLegacyRLPrices(branchName).length;
+        res[sec.id] = { slots: rlSlots, pct: totalSlots > 0 ? Math.round((rlSlots / totalSlots) * 1000) / 10 : 0 };
+        return;
+      }
       // Legacy-филиалы: стандартное пропорциональное распределение
       const share = TYPE_SLOT_SHARE[sec.id] ?? 0;
       const slots = Math.round(totalSlots * share);
@@ -1600,16 +1607,23 @@ export default function BranchBarcodesPage() {
     [doPrintWithRecent, log],
   );
 
+  // Явные цены секции: формула — для филиалов на формуле; у legacy-филиалов — только безоправные.
+  const sectionFixedPrices = useCallback((typeCode: FrameTypeCode, gender: GenderCode): number[] | undefined => {
+    if (!branch?.name) return undefined;
+    if (isFormulaBranch) {
+      return computeSectionPrices(typeCode as FormulaFrameType, gender as FormulaGenderCode, branch.name);
+    }
+    if (typeCode === 'RL') {
+      const rl = getLegacyRLPrices(branch.name);
+      return rl.length > 0 ? rl : undefined;
+    }
+    return undefined;
+  }, [isFormulaBranch, branch?.name]);
+
   const branchPrintQueue = useMemo(() => TYPE_SECTIONS.flatMap((sec) => {
     const sectionPlan = typePlans[sec.id];
     const typeKey = makeTypeKey(sec.typeCode, sec.gender);
-    const fixedPrices = isFormulaBranch && branch?.name
-      ? computeSectionPrices(
-          sec.typeCode as FormulaFrameType,
-          sec.gender as FormulaGenderCode,
-          branch.name,
-        )
-      : undefined;
+    const fixedPrices = sectionFixedPrices(sec.typeCode, sec.gender);
     const printPlan = computeTypePrintPlan({
       frameType: sec.typeCode,
       gender: sec.gender,
@@ -1625,7 +1639,7 @@ export default function BranchBarcodesPage() {
       gender: sec.gender,
       price,
     }));
-  }), [typePlans, typeActive, typeSuggest, isFormulaBranch, branch?.name]);
+  }), [typePlans, typeActive, typeSuggest, sectionFixedPrices]);
 
   const [branchBulk, setBranchBulk] = useState<{
     running: boolean;
@@ -1888,15 +1902,7 @@ export default function BranchBarcodesPage() {
                 onQuickPrint={(p) => quickPrint(p, sec.typeCode, sec.gender)}
                 printingAvailable={printingAvailable && !branchBulk.running && !sectionBulkRunning}
                 onBulkRunningChange={setSectionBulkRunning}
-                fixedPrices={
-                  isFormulaBranch && branch?.name
-                    ? computeSectionPrices(
-                        sec.typeCode as FormulaFrameType,
-                        sec.gender as FormulaGenderCode,
-                        branch.name,
-                      )
-                    : undefined
-                }
+                fixedPrices={sectionFixedPrices(sec.typeCode, sec.gender)}
               />
             </Section>
           );
