@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { createClient } from '@supabase/supabase-js';
+import { getBrowserSupabase } from '@/lib/supabaseBrowser';
 import {
   RefreshCw,
   Car,
@@ -17,10 +17,9 @@ import {
 
 /* ============ Supabase ============ */
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '',
-);
+// Клиент с сессией владельца (раньше был отдельный anon-клиент без входа: лимит запроса 3 с,
+// и RPC с проверкой прав владельца, например budget_payroll_by_branch, были бы недоступны).
+const supabase = getBrowserSupabase();
 
 /* ============ Константы ============ */
 
@@ -481,17 +480,18 @@ export default function BudgetPage() {
       }
       // Зарплата по филиалам для котла/бюджетов (период страницы). Работа мастера и чистая
       // прибыль считаются отдельно — через RPC budget_period_summary с выбором периода.
-      const { data: payRows, error: payErr } = await supabase
-        .from('v_payroll_daily')
-        .select('day, net_day, branch_id')
-        .gte('day', periodStart)
-        .lte('day', todayISO)
-        .in('branch_id', BRANCH_IDS);
+      // RPC считает зарплату сразу за период: вьюха v_payroll_daily пересчитывает всю
+      // историю и упиралась в statement timeout (8 с).
+      const { data: payRows, error: payErr } = await supabase.rpc('budget_payroll_by_branch', {
+        from_dt: periodStart,
+        to_dt: todayISO,
+        branch_ids: BRANCH_IDS,
+      });
       if (payErr) throw payErr;
       const payrollByBranch = new Map<number, number>();
       for (const r of payRows ?? []) {
-        const bid = (r as any).branch_id as number;
-        const amt = Number((r as any).net_day) || 0;
+        const bid = Number((r as any).branch_id);
+        const amt = Number((r as any).payroll) || 0;
         payrollByBranch.set(bid, (payrollByBranch.get(bid) ?? 0) + amt);
       }
 
