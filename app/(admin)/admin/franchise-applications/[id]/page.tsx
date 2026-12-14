@@ -7,13 +7,16 @@ import { getBrowserSupabase } from '@/lib/supabaseBrowser';
 import toast from 'react-hot-toast';
 import {
   ArrowLeft, Phone, MessageCircle, Calendar, Bell, MapPin, Clock,
-  User, Globe, AlertTriangle, BookOpen, Send, Check,
+  User, Globe, AlertTriangle, BookOpen, Send, Check, Mail, Navigation,
 } from 'lucide-react';
+import { leadOrigin, mailtoHref, type LeadSourceMeta } from '../leadSource';
 
 type App = {
   id: string;
   name: string;
   phone: string;
+  email: string | null;
+  source_meta: LeadSourceMeta;
   city: string | null;
   status: string;
   source: string | null;
@@ -440,8 +443,20 @@ export default function FranchiseApplicationDetailPage() {
                 {app.city && <span className="inline-flex items-center gap-1"><MapPin size={12} /> {app.city}</span>}
                 <span className="inline-flex items-center gap-1"><Clock size={12} /> {fmt(app.created_at)}</span>
                 <a href={`tel:${cleanPhone(app.phone)}`} className="inline-flex items-center gap-1 text-slate-200 hover:text-cyan-300"><Phone size={12} /> {app.phone}</a>
+                {app.email && (
+                  <a href={mailtoHref(app.email, app.name)} className="inline-flex items-center gap-1 text-slate-200 hover:text-cyan-300"><Mail size={12} /> {app.email}</a>
+                )}
                 {app.pd_consent_at && <span className="inline-flex items-center gap-1 text-emerald-400/80" title={`Согласие на ПД ${fmt(app.pd_consent_at)}`}>✓ Согласие на ПД</span>}
               </div>
+              {app.source_meta && (
+                <div className="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-500 flex-wrap">
+                  <Navigation size={11} className="text-slate-500" />
+                  <span>Пришёл: <span className="text-slate-300">{leadOrigin(app.source_meta)}</span></span>
+                  {app.source_meta.landing && <span>· первая страница {app.source_meta.landing}</span>}
+                  {app.source_meta.tz && <span>· часовой пояс {app.source_meta.tz}</span>}
+                  {app.source_meta.lang && <span>· язык {app.source_meta.lang}</span>}
+                </div>
+              )}
             </div>
           </div>
 
@@ -503,6 +518,15 @@ export default function FranchiseApplicationDetailPage() {
 
         <div className="flex-1" />
 
+        {app.email && (
+          <a
+            href={mailtoHref(app.email, app.name)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-cyan-500 text-white text-[12px] font-semibold shadow-[0_4px_16px_rgba(34,211,238,0.28)] hover:bg-cyan-400 transition"
+            title={`Написать на ${app.email}`}
+          >
+            <Mail size={14} /> Написать на почту
+          </a>
+        )}
         <a
           href={`https://wa.me/${phoneE164}`}
           target="_blank" rel="noopener"

@@ -7,13 +7,16 @@ import { getBrowserSupabase } from '@/lib/supabaseBrowser';
 import toast from 'react-hot-toast';
 import {
   ArrowLeft, Inbox, MapPin, Phone, MessageCircle,
-  Clock, AlertTriangle, Calendar, Bell, Globe, ChevronRight,
+  Clock, AlertTriangle, Calendar, Bell, Globe, ChevronRight, Mail, Navigation,
 } from 'lucide-react';
+import { leadOrigin, mailtoHref, type LeadSourceMeta } from './leadSource';
 
 type App = {
   id: string;
   name: string;
   phone: string;
+  email: string | null;
+  source_meta: LeadSourceMeta;
   city: string | null;
   status: string;
   source: string | null;
@@ -378,6 +381,11 @@ export default function FranchiseApplicationsPage() {
                             <MapPin size={10} /> {app.city}
                           </span>
                         )}
+                        {leadOrigin(app.source_meta) && (
+                          <span className="flex items-center gap-1 text-[11px] text-slate-400" title="Откуда пришёл на сайт">
+                            <Navigation size={10} /> {leadOrigin(app.source_meta)}
+                          </span>
+                        )}
                         <span className="flex items-center gap-1 text-[11px] text-slate-400">
                           <Clock size={10} /> {fmtRelative(app.created_at)}
                         </span>
@@ -399,6 +407,16 @@ export default function FranchiseApplicationsPage() {
 
                 {/* Action buttons row + reminders/meetings */}
                 <div className="flex flex-wrap items-center gap-2 mt-3">
+                  {app.email && (
+                    <a
+                      onClick={e => e.stopPropagation()}
+                      href={mailtoHref(app.email, app.name)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-50 ring-1 ring-cyan-200 text-cyan-700 text-[11px] font-semibold hover:bg-cyan-100"
+                      title="Написать на почту"
+                    >
+                      <Mail size={11} /> {app.email}
+                    </a>
+                  )}
                   <a
                     onClick={e => e.stopPropagation()}
                     href={`https://wa.me/${cleanPhone(app.phone).replace(/^\+/, '')}`}
